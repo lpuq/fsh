@@ -1,0 +1,11 @@
+# fish-style `history`:
+#   history                 everything, oldest first
+#   history search TEXT     entries containing TEXT
+#   history merge           pull in commands run in other open shells
+#   history -N / anything else   passed to zsh's own `fc -l`
+case $1 in
+  ('')     fc -l 1 ;;
+  (search) shift; fc -lm "*${(b)${(j: :)@}}*" 1 2>/dev/null || return 1 ;;
+  (merge)  fc -RI ;;
+  (*)      fc -l "$@" ;;
+esac

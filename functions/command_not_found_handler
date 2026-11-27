@@ -1,0 +1,26 @@
+# fish-style "Unknown command", plus your distro's package suggestions when
+# it has a quick helper for that (Ubuntu/Debian, Arch pkgfile, NixOS, Termux,
+# Homebrew). Fedora's PackageKit helper is skipped: it's slow and asks to
+# install things, which fish doesn't do either.
+local cmd=$1
+if [[ -x /usr/lib/command-not-found ]]; then
+  /usr/lib/command-not-found -- "$cmd"; return 127
+elif [[ -x /usr/share/command-not-found/command-not-found ]]; then
+  /usr/share/command-not-found/command-not-found -- "$cmd"; return 127
+elif [[ -x /run/current-system/sw/bin/command-not-found ]]; then
+  /run/current-system/sw/bin/command-not-found "$@"; return 127
+elif [[ -x /data/data/com.termux/files/usr/libexec/termux/command-not-found ]]; then
+  /data/data/com.termux/files/usr/libexec/termux/command-not-found "$cmd"; return 127
+elif (( $+commands[pkgfile] )); then
+  local -a pkgs=(${(f)"$(pkgfile -b -- "$cmd" 2>/dev/null)"})
+  if (( $#pkgs )); then
+    print -u2 -r -- "zsh: Unknown command: ${(q-)cmd}. It is provided by:"
+    print -u2 -rl -- "  "$^pkgs
+    return 127
+  fi
+elif [[ -n $HOMEBREW_PREFIX && -r $HOMEBREW_PREFIX/Library/Taps/homebrew/homebrew-command-not-found/handler.sh ]]; then
+  source $HOMEBREW_PREFIX/Library/Taps/homebrew/homebrew-command-not-found/handler.sh
+  (( $+functions[homebrew_command_not_found_handle] )) && { homebrew_command_not_found_handle "$@"; return $? }
+fi
+print -u2 -r -- "zsh: Unknown command: ${(q-)cmd}"
+return 127

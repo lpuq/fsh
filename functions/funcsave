@@ -1,0 +1,19 @@
+# funcsave NAME... — save functions to ~/.config/fsh/functions so every new
+# shell has them (autoloaded: they cost nothing until first used).
+# funcsave -e NAME... removes saved ones.
+local dir=$FSH_CONFIG/functions name erase=0
+local -i rc=0
+[[ $1 == (-e|--erase) ]] && { erase=1; shift }
+(( $# )) || { print -u2 "funcsave: expected a function name"; return 2 }
+[[ -d $dir ]] || command mkdir -p -- $dir
+for name; do
+  if (( erase )); then
+    command rm -f -- $dir/$name $dir/$name.zwc; continue
+  fi
+  if (( ! $+functions[$name] )); then
+    print -u2 "funcsave: Unknown function '$name'"; rc=1; continue
+  fi
+  print -r -- "${functions[$name]}" >| $dir/$name
+  print -P "%F{8}funcsave: saved $name to ${${(D)dir}//\%/%%}/$name%f"
+done
+return rc

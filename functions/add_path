@@ -1,0 +1,44 @@
+# add_path / fish_add_path — put directories on $PATH (in front by default),
+# skipping ones that are already there or don't exist, and remember them
+# for every future shell (~/.config/fsh/paths).
+#   -a/--append  add at the end     -m/--move  move to front/back if present
+#   -g/--global  this shell only    -n/--dry-run  just print   -v  verbose
+local -i append=0 move=0 save=1 dry=0 verbose=0
+local d
+local -a dirs
+while (( $# )); do
+  case $1 in
+    (-a|--append) append=1 ;; (-p|--prepend) append=0 ;;
+    (-m|--move) move=1 ;; (-g|--global) save=0 ;; (-U|--universal) save=1 ;;
+    (-n|--dry-run) dry=1 ;; (-v|--verbose) verbose=1 ;; (-P|--path) ;;
+    (-h|--help) print "usage: add_path [-a|-p] [-m] [-g] [-n] [-v] DIR..."; return 0 ;;
+    (--) shift; dirs+=("$@"); break ;;
+    (-*) print -u2 "add_path: unknown option $1"; return 2 ;;
+    (*) dirs+=("$1") ;;
+  esac
+  shift
+done
+local -a new
+for d in $dirs; do
+  d=${d:A}
+  [[ -d $d ]] || { (( verbose )) && print -u2 "Skipping non-existent path: $d"; continue }
+  if (( ${path[(Ie)$d]} && ! move )); then
+    (( verbose )) && print -u2 "Skipping already included path: $d"; continue
+  fi
+  new+=("$d")
+done
+(( $#new )) || return 1
+if (( dry )); then print -rl -- $new; return 0; fi
+path=(${path:|new})
+if (( append )); then path+=($new); else path=($new $path); fi
+if (( save )); then
+  local f=$FSH_CONFIG/paths tag=p
+  (( append )) && tag=a
+  local -a lines
+  [[ -r $f ]] && lines=("${(@f)$(<$f)}")
+  for d in $new; do lines=(${lines:#[ap] $d}); lines+=("$tag $d"); done
+  [[ -d ${f:h} ]] || command mkdir -p -- ${f:h}
+  print -rl -- $lines >| $f
+fi
+(( verbose )) && print -rl -- "Added: "$^new
+return 0

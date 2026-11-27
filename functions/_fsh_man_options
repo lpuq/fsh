@@ -1,0 +1,48 @@
+#autoload
+# Complete options for a command that has no zsh completion by reading its
+# man page — the same idea as fish's `fish_update_completions`. Parsed once
+# per command, then cached in ~/.cache/fsh/manopts/. Never runs the command
+# itself (no `--help` probing), only `man`.
+
+emulate -L zsh -o extendedglob
+local cmd=${words[1]:t} cache line spec desc name
+[[ -n $cmd && $cmd != */* ]] || return 1
+cache=$FSH_CACHE/manopts/$cmd
+typeset -gA __fsh_manopts
+local -a opts lines
+local -i i
+
+if (( $+__fsh_manopts[$cmd] )); then
+  opts=("${(@ps:\0:)__fsh_manopts[$cmd]}")
+elif [[ -f $cache ]]; then
+  opts=("${(@f)$(<$cache)}")
+else
+  man -w -- $cmd &>/dev/null || return 1
+  lines=("${(@f)$(MANWIDTH=200 MANPAGER=cat MAN_KEEP_FORMATTING= GROFF_NO_SGR=1 man -- $cmd 2>/dev/null)}")
+  lines=("${(@)lines//[‐−]/-}")       # groff typesets hyphens as U+2010
+  lines=("${(@)lines//?$'\b'}")        # strip any overstrike bold/underline
+  for (( i = 1; i <= $#lines; i++ )); do
+    line=$lines[i]
+    [[ $line == [[:space:]]##-[[:alnum:]?@]* || $line == [[:space:]]##--[[:alnum:]]* ]] || continue
+    line=${line##[[:space:]]##}
+    spec=${line%%[[:space:]][[:space:]]*}
+    desc=${${line#"$spec"}##[[:space:]]##}
+    if [[ -z $desc ]]; then
+      desc=${lines[i+1]##[[:space:]]##}
+      [[ $desc == -* ]] && desc=
+    fi
+    desc=${${desc%%.[[:space:]]*}%.}
+    (( $#desc > 70 )) && desc="${desc[1,69]}…"
+    for name in ${(s:, :)spec}; do
+      name=${name%%[=\[[:space:]<]*}
+      [[ $name == -[[:alnum:]?@] || $name == --[[:alnum:]][-[:alnum:]_]# ]] || continue
+      opts+=("${name//:/\\:}:${desc//:/\\:}")
+    done
+  done
+  opts=(${(u)opts})
+  [[ -d ${cache:h} ]] || command mkdir -p -- ${cache:h}
+  print -rl -- $opts >| $cache
+fi
+__fsh_manopts[$cmd]=${(pj:\0:)opts}
+(( $#opts )) || return 1
+_describe -t options 'option' opts

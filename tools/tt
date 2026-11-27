@@ -1,0 +1,30 @@
+#!/bin/sh
+# tt — drive an interactive shell inside a private tmux server, for tests.
+#   tt start [cmd...]   start a fresh session (default: zsh -i), TT_W x TT_H
+#   tt keys  KEYS...    tmux send-keys (e.g. tt keys 'ls' Enter, tt keys M-Left)
+#   tt type  TEXT       send literal text
+#   tt shot  [-e]       print the visible screen (-e keeps colour escapes)
+#   tt title            print the terminal title the shell set
+#   tt wait  REGEX [s]  wait until the screen matches REGEX (default 3s)
+#   tt stop
+state=${TMPDIR:-/tmp}/tt-$(id -u).sock
+sock=$(cat "$state" 2>/dev/null)
+t() { tmux -L "$sock" "$@"; }
+cmd=$1; shift
+case $cmd in
+  start) [ -n "$sock" ] && t kill-server 2>/dev/null
+         sock=tt-$$-$(date +%s); echo "$sock" > "$state"
+         t -f /dev/null new-session -d -x "${TT_W:-100}" -y "${TT_H:-30}" -s main "${@:-zsh -i}" &&
+         t set -g escape-time 0 ;;
+  keys)  t send-keys -t main "$@" ;;
+  type)  t send-keys -t main -l "$*" ;;
+  shot)  t capture-pane -p ${1:+"$1"} -t main ;;
+  title) t display -p -t main '#{pane_title}' ;;
+  wait)  n=0; lim=$(( ${2:-3} * 20 ))
+         until t capture-pane -p -t main | grep -Eq -- "$1"; do
+           n=$((n+1)); [ $n -ge $lim ] && { echo "tt: timeout waiting for /$1/" >&2; t capture-pane -p -t main >&2; exit 1; }
+           sleep 0.05
+         done ;;
+  stop)  t kill-server 2>/dev/null ;;
+  *) echo "usage: tt start|keys|type|shot|title|wait|stop" >&2; exit 2 ;;
+esac

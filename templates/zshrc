@@ -1,0 +1,3 @@
+# fsh — fish-style zsh. Your settings go in ~/.config/fsh/config.zsh
+# (run `fsh config`); this file just loads fsh.
+source "@PREFIX@/fsh.zsh"

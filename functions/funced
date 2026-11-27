@@ -1,0 +1,20 @@
+# funced [-s] NAME — edit a function in $VISUAL/$EDITOR and load the result.
+# -s / --save also keeps it for future shells (see funcsave).
+local save=0
+[[ $1 == (-s|--save) ]] && { save=1; shift }
+local name=$1
+[[ -n $name ]] || { print -u2 "funced: expected a function name"; return 2 }
+local tmp=${TMPDIR:-/tmp}/funced.$$.${name//\//_}.zsh
+if (( $+functions[$name] )); then
+  [[ $functions[$name] == *'builtin autoload -X'* ]] && autoload +X $name 2>/dev/null
+  functions -- $name >| $tmp
+else
+  print -r -- "$name() {"$'\n  \n'"}" >| $tmp
+fi
+${=${VISUAL:-${EDITOR:-vi}}} $tmp </dev/tty || { command rm -f -- $tmp; return 1 }
+source $tmp
+local -i rc=$?
+command rm -f -- $tmp
+(( rc )) && return rc
+(( save )) && funcsave $name
+return 0

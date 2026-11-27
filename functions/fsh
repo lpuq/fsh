@@ -1,0 +1,190 @@
+# fsh — manage fsh itself. There are no automatic update checks, ever;
+# run `fsh update` when you want one.
+
+local cmd=$1
+(( $# )) && shift
+case $cmd in
+  (''|help|-h|--help)
+    print -r -- "usage: fsh COMMAND
+
+  config        edit ~/.config/fsh/config.zsh
+  reload        restart the shell with fresh settings (exec zsh)
+  update        update fsh and its plugins
+  times         how long this shell took to start
+  bench [N]     time N fresh shell startups (default 10)
+  doctor        check the setup for problems
+  import-fish   bring over fish history, abbreviations, aliases and paths
+  recompile     rebuild the .zwc bytecode for fsh and its plugins
+  clear-cache   drop cached tool init scripts and completion data
+  version       print the version"
+    ;;
+
+  (config|edit)
+    ${=${VISUAL:-${EDITOR:-vi}}} $FSH_CONFIG/config.zsh
+    print -P "%F{8}Run %Bfsh reload%b to apply the changes.%f"
+    ;;
+
+  (reload) exec zsh ;;
+
+  (version) print -r -- "fsh $FSH_VERSION (zsh $ZSH_VERSION)" ;;
+
+  (times)
+    (( __fsh_t_prompt )) || { print -r -- "no prompt has been drawn in this shell yet"; return 1 }
+    local -F start=$(( (__fsh_t_prompt - __fsh_t0) * 1000 ))
+    print -r -- "fsh init → first prompt:   ${start%.*}.${${start#*.}[1,1]} ms"
+    if (( __fsh_t_ready )); then
+      local -F ready=$(( (__fsh_t_ready - __fsh_t0) * 1000 ))
+      print -r -- "fsh init → fully loaded:   ${ready%.*}.${${ready#*.}[1,1]} ms  (highlighting, suggestions, completion)"
+    fi
+    if [[ $1 == -v ]]; then
+      local -i i
+      for (( i = 1; i < $#__fsh_timings; i += 2 )); do
+        printf '  %6.2f ms  %s\n' $__fsh_timings[i+1] $__fsh_timings[i]
+      done
+    fi
+    print -r -- "(zsh itself adds ~1 ms before fsh starts; -v for a breakdown; see also: fsh bench)"
+    ;;
+
+  (bench)
+    local -i n=${1:-10} i
+    local -F t
+    local -a zs fs
+    for (( i = 0; i < n; i++ )); do
+      t=$EPOCHREALTIME; zsh -i -c exit </dev/null &>/dev/null
+      zs+=($(( (EPOCHREALTIME - t) * 1000 )))
+    done
+    if (( $+commands[fish] )); then
+      for (( i = 0; i < n; i++ )); do
+        t=$EPOCHREALTIME; fish -i -c exit </dev/null &>/dev/null
+        fs+=($(( (EPOCHREALTIME - t) * 1000 )))
+      done
+    fi
+    zs=(${(on)zs}) fs=(${(on)fs})
+    printf 'zsh -i -c exit   median %5.1f ms   best %5.1f ms   (%d runs)\n' $zs[(n+1)/2] $zs[1] $n
+    (( $#fs )) && printf 'fish -i -c exit  median %5.1f ms   best %5.1f ms\n' $fs[(n+1)/2] $fs[1]
+    print -P "%F{8}Startup without drawing a prompt. Plugins load after the prompt; see %Bfsh times%b.%f"
+    ;;
+
+  (doctor)
+    local ok='%F{green}✓%f' warn='%F{yellow}!%f' bad='%F{red}✗%f' p
+    autoload -Uz is-at-least
+    if is-at-least 5.9; then print -P "$ok zsh $ZSH_VERSION"
+    elif is-at-least 5.8; then print -P "$warn zsh $ZSH_VERSION works; 5.9+ makes syntax highlighting faster"
+    else print -P "$bad zsh $ZSH_VERSION is too old (need 5.8+)"; fi
+    for p in zsh-syntax-highlighting zsh-autosuggestions zsh-history-substring-search zsh-completions; do
+      if [[ -d $FSH_HOME/plugins/$p ]]; then print -P "$ok plugin $p"
+      else print -P "$bad plugin $p is missing — run: fsh update"; fi
+    done
+    local -a stale=($FSH_HOME/{fsh.zsh,lib/*.zsh,plugins/*/*.zsh,plugins/*/highlighters/*/*.zsh}(N.e:'[[ ! -e $REPLY.zwc || $REPLY -nt $REPLY.zwc ]]':))
+    if (( $#stale )); then print -P "$warn ${#stale} file(s) not compiled — run: fsh recompile"
+    else print -P "$ok all files compiled to bytecode"; fi
+    local tool
+    for tool in eza zoxide fzf; do
+      if (( $+commands[$tool] )); then print -P "$ok $tool installed"
+      else print -P "%F{8}-%f $tool not installed (optional)"; fi
+    done
+    if [[ ${aliases[ls]} == eza* && $+commands[fc-list] -eq 1 ]]; then
+      if fc-list : family 2>/dev/null | grep -qiE 'nerd|( |^)NF( |,|$)'; then print -P "$ok a Nerd Font is installed (for eza icons)"
+      else print -P "$warn no Nerd Font found — eza icons will show as boxes"; fi
+    fi
+    local login=${${(s.:.)"$(getent passwd $USER 2>/dev/null)"}[7]:-$SHELL}
+    if [[ ${login:t} == zsh ]]; then print -P "$ok login shell is $login"
+    else print -P "$warn login shell is $login — make zsh the default with: chsh -s ${commands[zsh]}"; fi
+    print -P "$ok history: ${${(D)HISTFILE}//\%/%%} (${#history} entries in memory)"
+    if [[ -r /etc/zsh/zshrc ]] && grep -q '^[^#]*compinit' /etc/zsh/zshrc && [[ -z $skip_global_compinit ]]; then
+      print -P "$warn /etc/zsh/zshrc runs compinit (slow); add skip_global_compinit=1 to ~/.zshenv"
+    fi
+    fsh times
+    ;;
+
+  (recompile)
+    local f
+    for f in $FSH_HOME/fsh.zsh $FSH_HOME/lib/*.zsh $FSH_HOME/plugins/*/*.zsh(N.) \
+        $FSH_HOME/plugins/*/highlighters/*/*.zsh(N.); do
+      zcompile -R -- $f 2>/dev/null
+    done
+    zcompile -Uz -- $FSH_HOME/functions.zwc $FSH_HOME/functions/*(N.) 2>/dev/null
+    print -P "%F{8}Compiled. New shells start from bytecode.%f"
+    ;;
+
+  (clear-cache)
+    [[ $FSH_CACHE == */fsh && -d $FSH_CACHE ]] || { print -u2 "fsh: unexpected cache dir '$FSH_CACHE'"; return 1 }
+    command rm -rf -- $FSH_CACHE/*(N) $FSH_CACHE/.*(N)
+    print -P "%F{8}Cache cleared; it is rebuilt by the next shell.%f"
+    ;;
+
+  (update)
+    local src=
+    [[ -r $FSH_HOME/.source ]] && src=$(<$FSH_HOME/.source)
+    if [[ -n $src && -d $src/.git ]]; then
+      print -P "%F{8}Updating $src …%f"
+      command git -C $src pull --ff-only || return
+    fi
+    [[ -n $src && -r $src/install.sh ]] || src=$FSH_HOME
+    sh $src/install.sh --update || return
+    print -P "%F{8}Run %Bfsh reload%b to start using it.%f"
+    ;;
+
+  (import-fish)
+    (( $+commands[fish] )) || { print -u2 "fsh: fish is not installed"; return 1 }
+    local fhist=${XDG_DATA_HOME:-$HOME/.local/share}/fish/fish_history
+    local rec field
+    local -a args
+    local -i n_abbr=0 n_alias=0 n_path=0 n_hist=0
+    # Abbreviations: let fish parse its own output, hand us the arguments.
+    local fish_dump='function __fsh_emit; printf "%s\x1f" $argv; printf "\x1e"; end'
+    for rec in ${(ps:\x1e:)"$(fish -c "$fish_dump; abbr --show | string replace -r '^abbr ' '__fsh_emit ' | source")"}; do
+      args=(${(ps:\x1f:)rec})
+      (( $#args )) || continue
+      if (( ${args[(I)--function|-f]} )); then
+        print -u2 "skipped abbreviation that runs a fish function: ${args[-1]}"; continue
+      fi
+      abbr -U "${args[@]}" && (( n_abbr++ ))
+    done
+    # Aliases become zsh aliases, appended to config.zsh for you to review.
+    local -a aliases_out
+    for rec in ${(ps:\x1e:)"$(fish -c "$fish_dump; alias | string replace -r '^alias ' '__fsh_emit ' | source")"}; do
+      args=(${(ps:\x1f:)rec})
+      (( $#args >= 2 )) || continue
+      [[ $args[1] == -* ]] && args=(${args:#-*})
+      aliases_out+=("alias ${(q-)args[1]}=${(q-)args[2]}")
+      (( n_alias++ ))
+    done
+    if (( $#aliases_out )); then
+      print -rl -- '' '# ── Imported from fish (fish syntax may need adjusting) ──' $aliases_out >> $FSH_CONFIG/config.zsh
+    fi
+    # fish_add_path directories.
+    for field in ${(f)"$(fish -c 'printf "%s\n" $fish_user_paths')"}; do
+      [[ -n $field ]] && add_path -- $field 2>/dev/null && (( n_path++ ))
+    done
+    # History: fish stores `- cmd: …` / `when: …` records with \n and \\ escaped.
+    if [[ -r $fhist ]]; then
+      local line cmd= when=0 out=$FSH_STATE/fish_history.import
+      {
+        for line in "${(@f)$(<$fhist)}"; do
+          if [[ $line == '- cmd: '* ]]; then
+            [[ -n $cmd ]] && { print -r -- ": $when:0;$cmd"; (( n_hist++ )) }
+            cmd=${line#- cmd: }
+            cmd=${cmd//\\\\/$'\0'}; cmd=${cmd//\\n/$'\\\n'}; cmd=${cmd//$'\0'/\\}
+            when=0
+          elif [[ $line == '  when: '* ]]; then
+            when=${line#  when: }
+          fi
+        done
+        [[ -n $cmd ]] && { print -r -- ": $when:0;$cmd"; (( n_hist++ )) }
+      } >| $out
+      if (( n_hist )) && [[ -n $HISTFILE ]]; then
+        # Older fish entries go first so your zsh history stays the newest.
+        [[ -s $HISTFILE ]] && command cat -- $HISTFILE >> $out
+        command mv -f -- $out $HISTFILE
+        fc -R $HISTFILE
+      else
+        command rm -f -- $out
+      fi
+    fi
+    print -r -- "Imported $n_hist history entries, $n_abbr abbreviations, $n_alias aliases, $n_path paths."
+    (( n_alias )) && print -r -- "Aliases were appended to ${(D)FSH_CONFIG}/config.zsh — check them over."
+    ;;
+
+  (*) print -u2 "fsh: unknown command '$cmd' (try: fsh help)"; return 2 ;;
+esac

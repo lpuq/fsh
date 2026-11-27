@@ -1,0 +1,11 @@
+# Open files or URLs with the desktop's default application (like fish's open).
+if [[ $OSTYPE == darwin* ]]; then command open "$@"; return; fi
+if (( ! $# )); then print -u2 "open: Expected at least 1 args, got only 0"; return 1; fi
+local f
+for f; do
+  if (( $+commands[xdg-open] )); then xdg-open "$f" &>/dev/null &!
+  elif (( $+commands[wslview] )); then wslview "$f"
+  elif (( $+commands[cygstart] )); then cygstart "$f"
+  else print -u2 'No open utility found. Try installing "xdg-open" or "xdg-utils".'; return 1
+  fi
+done

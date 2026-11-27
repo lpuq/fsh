@@ -1,0 +1,7 @@
+#!/bin/sh
+# sandbox HOME cmd... — run a command with an isolated $HOME (for testing
+# fsh without touching your real dotfiles). XDG dirs are pointed inside it.
+home=$1; shift
+mkdir -p "$home"
+exec env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
+  -u ZDOTDIR -u HISTFILE -u LS_COLORS HOME="$home" TERM="${TERM_OVERRIDE:-xterm-256color}" "$@"

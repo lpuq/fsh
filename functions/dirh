@@ -1,0 +1,9 @@
+# Print the directory history: older directories, the current one, newer ones.
+local -i i
+for (( i = 1; i <= $#dirprev; i++ )); do
+  printf '%2d) %s\n' $(( $#dirprev - i + 1 )) ${(D)dirprev[i]}
+done
+print -P -- "%B    ${(D)PWD//\%/%%}%b"
+for (( i = $#dirnext; i >= 1; i-- )); do
+  printf '%2d) %s\n' $(( $#dirnext - i + 1 )) ${(D)dirnext[i]}
+done

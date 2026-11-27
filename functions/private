@@ -1,0 +1,11 @@
+# Toggle private mode (fish --private): nothing typed from now on is saved to
+# the history file. Run `private` again to go back to normal.
+if (( ${+__fsh_private} )); then
+  fc -P
+  unset __fsh_private
+  print -P "%F{8}Private mode off — history is being saved again.%f"
+else
+  fc -p
+  typeset -g __fsh_private=1
+  print -P "%F{8}Private mode on — this session's history will not be saved.%f"
+fi

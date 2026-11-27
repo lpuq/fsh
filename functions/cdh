@@ -1,0 +1,25 @@
+# Pick a directory from the history by letter or number (fish's cdh).
+if (( $# )); then cd "$@"; return; fi
+local -a all uniq
+local d
+all=($dirprev $dirnext)
+if (( ! $#all )); then
+  print -u2 'No previous directories to select. You have to cd at least once.'
+  return 0
+fi
+for d in ${(Oa)all}; do (( ${uniq[(Ie)$d]} )) || uniq+=("$d"); done
+uniq=(${uniq[1,26]})
+local letters=abcdefghijklmnopqrstuvwxyz choice
+local -i i
+for (( i = $#uniq; i >= 1; i-- )); do
+  print -P -- "%F{${fsh_color_cwd:-green}}${letters[i]}%f ${(l:2:)i}) ${${(D)uniq[i]}//\%/%%}"
+done
+read -r "choice?Select directory by letter or number: "
+[[ -z $choice ]] && return 0
+[[ $choice == [a-z] ]] && choice=${letters[(i)$choice]}
+if [[ $choice == <-> ]] && (( choice >= 1 && choice <= $#uniq )); then
+  cd -- $uniq[choice]
+else
+  print -u2 "Error: expected a number between 1 and $#uniq or a letter in that range, got \"$choice\""
+  return 1
+fi
