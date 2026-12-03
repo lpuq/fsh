@@ -18,7 +18,8 @@ zmodload zsh/datetime
 typeset -gF __fsh_t0=$EPOCHREALTIME __fsh_t_prompt __fsh_t_ready
 
 typeset -g FSH_HOME=${${(%):-%x}:A:h}
-typeset -g FSH_VERSION=1.0.0
+typeset -g FSH_VERSION=1.0.1
+typeset -g FSH_REPO=https://github.com/lpuq/fsh
 typeset -g FSH_CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/fsh
 typeset -g FSH_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/fsh
 typeset -g FSH_STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fsh

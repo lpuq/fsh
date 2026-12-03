@@ -14,7 +14,7 @@ It starts **faster than fish**: the first prompt appears in ~5 ms (fish:
 git clone https://github.com/lpuq/fsh.git && cd fsh && ./install.sh
 ```
 
-Keep the clone around: `fsh update` pulls it and re-runs the installer.
+Later, `fsh update` pulls the latest version and re-runs the installer.
 
 The installer checks for zsh (installing it with your package manager if
 needed), fetches the plugins, offers eza / zoxide / fzf, offers a Nerd Font if

@@ -15,7 +15,7 @@
 #   --no-sudo            never use sudo: tools go to ~/.local/bin instead
 #   --prefix DIR         install location (default ~/.local/share/fsh)
 
-FSH_VERSION=1.0.0
+FSH_VERSION=1.0.1
 
 # Plugin versions this release is tested with.
 PLUGINS="zsh-users/zsh-syntax-highlighting@0.8.0

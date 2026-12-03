@@ -114,15 +114,43 @@ case $cmd in
     ;;
 
   (update)
-    local src=
+    # Update from the git clone fsh was installed from. If there isn't one
+    # (installed from a download, or the clone was moved or deleted), keep
+    # our own clone of the repository instead.
+    local src= before= after= fetched=0 FSH_REPO=${FSH_REPO:-https://github.com/lpuq/fsh}
     [[ -r $FSH_HOME/.source ]] && src=$(<$FSH_HOME/.source)
-    if [[ -n $src && -d $src/.git ]]; then
-      print -P "%F{8}Updating $src …%f"
-      command git -C $src pull --ff-only || return
+    if [[ -z $src || ! -d $src/.git ]]; then
+      src=$FSH_STATE/src
+      if [[ ! -d $src/.git ]]; then
+        (( $+commands[git] )) || { print -u2 "fsh: updating needs git; or download $FSH_REPO and run its install.sh"; return 1 }
+        print -P "%F{8}Fetching fsh from $FSH_REPO …%f"
+        command git clone -q --depth 1 $FSH_REPO.git $src || return
+        fetched=1
+      fi
     fi
-    [[ -n $src && -r $src/install.sh ]] || src=$FSH_HOME
+    before=$(command git -C $src rev-parse --short HEAD 2>/dev/null)
+    print -P "%F{8}Updating ${${(D)src}//\%/%%} …%f"
+    if ! command git -C $src pull -q --ff-only; then
+      print -u2 -r -- "fsh: couldn't update ${(D)src} — it has local changes or has diverged from GitHub."
+      print -u2 -r -- "     Sort it out with git there, or delete that folder and run fsh update again."
+      return 1
+    fi
+    after=$(command git -C $src rev-parse --short HEAD)
     sh $src/install.sh --update || return
-    print -P "%F{8}Run %Bfsh reload%b to start using it.%f"
+    if (( fetched )); then
+      print -P "%Bfsh updated%b to the latest version ($after)."
+    elif [[ $before == $after ]]; then
+      print -P "%Bfsh is already up to date%b ($after)."
+    else
+      print -P "%Bfsh updated%b: $before → $after"
+    fi
+    # Start using it right away, unless that would kill running jobs.
+    if (( $#jobstates )) || [[ -n $ZSH_EXECUTION_STRING ]]; then
+      print -P "Run %Bfsh reload%b to start using it (other open shells too)."
+    else
+      print -P "%F{8}Reloading … (run fsh reload in any other open shells)%f"
+      exec zsh
+    fi
     ;;
 
   (import-fish)
