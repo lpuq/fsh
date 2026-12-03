@@ -14,7 +14,7 @@ pass=0 fail=0 skipped=0
 declare -a failed=()
 
 sb() { "$here/sandbox" "$H" "$@"; }
-start() { (cd "$H" && TT_W=${TT_W:-100} "$tt" start "$here/sandbox" "$H" zsh -i) && "$tt" wait '> *$' 5 >/dev/null && sleep 0.4; }
+start() { (cd "$H" && TT_W=${TT_W:-100} "$tt" start "$here/sandbox" "$H" zsh -i) && "$tt" wait '% *$' 5 >/dev/null && sleep 0.4; }
 keys() { "$tt" keys "$@"; sleep "${DELAY:-0.25}"; }
 type_() { "$tt" type "$*"; sleep "${DELAY:-0.25}"; }
 run() { "$tt" type "$*"; "$tt" keys Enter; sleep "${DELAY:-0.35}"; }
@@ -84,48 +84,48 @@ echo 'echo hi' > "$H/notexec/script.sh"
 echo; echo "Prompt and status"
 if t prompt; then
   start
-  ok "fish-style prompt" '^[^ ]+@[^ ]+ ~>$'
+  ok "fish-style prompt" '^[^ ]+@[^ ]+ ~%$'
   run false
-  ok "failed status shown" '~ \[1\]>$'
+  ok "failed status shown" '~ \[1\]%$'
   run 'true | false'
-  ok "pipestatus shown" '~ \[0\|1\]>$'
+  ok "pipestatus shown" '~ \[0\|1\]%$'
   run 'false | true'
-  ok "no status when the pipeline succeeds" '^[^ ]+@[^ ]+ ~>$'
+  ok "no status when the pipeline succeeds" '^[^ ]+@[^ ]+ ~%$'
   type_ 'sleep 5'; keys Enter; keys C-c
-  ok "signal name shown" '\[SIGINT\]>$'
+  ok "signal name shown" '\[SIGINT\]%$'
   run 'sleep 1.2'; sleep 1.2
   ok "slow command's duration on the right" ' 1\.[0-9]s$'
   check "terminal title is the short cwd" test "$("$tt" title)" = "~"
   run 'cd /usr/share/doc'
-  ok "pwd shortened like fish" '/u/s/doc>$'
+  ok "pwd shortened like fish" '/u/s/doc%$'
 fi
 
 if t git; then
   start
   run "cd $repo_dir"; sleep 0.6
-  ok "branch + staged/dirty/untracked marks" '\(main \+\*%\)>$'
+  ok "branch + staged/dirty/untracked marks" '\(main \+\*%\)%$'
   run "cd $clean_dir"; sleep 0.6
-  ok "clean repo shows just the branch" '\(trunk\)>$'
+  ok "clean repo shows just the branch" '\(trunk\)%$'
   run 'git checkout -q --detach'; sleep 0.6
-  ok "detached HEAD shows the commit" '\([0-9a-f]{7}\.\.\.\)>$'
+  ok "detached HEAD shows the commit" '\([0-9a-f]{7}\.\.\.\)%$'
   run 'git checkout -q trunk'; sleep 0.4
   run 'cd ~'; sleep 0.3
-  not "no git info outside a repo" '\(.*\)>$'
+  not "no git info outside a repo" '\(.*\)%$'
 fi
 
 echo; echo "Abbreviations"
 if t abbr; then
   start
   type_ 'gco '
-  ok "expands in command position" '> git checkout$'
+  ok "expands in command position" '% git checkout$'
   keys C-e; keys C-u; type_ 'echo gco '
-  ok "not as an argument" '> echo gco$'
+  ok "not as an argument" '% echo gco$'
   keys C-e; keys C-u; type_ 'gco'; keys C-Space
-  ok "ctrl-space inserts a plain space" '> gco$'
+  ok "ctrl-space inserts a plain space" '% gco$'
   keys C-e; keys C-u; type_ 'git co '
-  ok "--command abbreviation" '> git checkout$'
+  ok "--command abbreviation" '% git checkout$'
   keys C-e; keys C-u; type_ 'ls L '
-  ok "--set-cursor places the cursor" '> ls  \| less$'
+  ok "--set-cursor places the cursor" '% ls  \| less$'
   keys C-e; keys C-u; run hw
   ok "expands on enter too" '^hello-abbr$'
   run 'abbr -a -U pp echo persisted'
@@ -145,22 +145,22 @@ if t suggest; then
   type_ 'echo uni'
   ok "suggestion from history" 'echo .*uni.*\[38;5;201mque-xyz' -e
   keys Right
-  ok "→ accepts it" '> echo unique-xyz$'
+  ok "→ accepts it" '% echo unique-xyz$'
   keys C-e; keys C-u; type_ 'echo al'; keys M-f
   ok "Alt+F accepts one word" 'alpha.*\[38;5;201m beta gamma' -e
   keys C-e; keys C-u; type_ 'xyz'; keys Up
-  ok "↑ searches by substring" '> echo unique-xyz$'
+  ok "↑ searches by substring" '% echo unique-xyz$'
   keys C-e; keys C-u; type_ 'ls '; keys M-.
-  ok "Alt+. inserts an earlier token" '> ls gamma$'
+  ok "Alt+. inserts an earlier token" '% ls gamma$'
   keys C-e; keys C-u; type_ 'echo be'; keys M-Up
-  ok "Alt+↑ token search" '> echo beta$'
+  ok "Alt+↑ token search" '% echo beta$'
   keys C-e; keys C-u; type_ 'echo hi # comment'
   not "no suggestions inside comments" 'comment.*\[38;5;201m' -e
   keys C-e; keys C-u; run 'history search unique'
   ok "history search" 'echo unique-xyz'
   start
   type_ 'xyz'; keys Up
-  ok "a new shell has the earlier history" '> echo unique-xyz$'
+  ok "a new shell has the earlier history" '% echo unique-xyz$'
   keys C-e; keys C-u; run 'echo after-restart'
   check "new commands are written to the history file" grep -q 'after-restart' "$H/.local/state/fsh/history"
 fi
@@ -170,22 +170,22 @@ if t dirs; then
   start
   run 'cd /tmp'; run 'cd /usr'
   keys M-Left
-  ok "Alt+← goes back" ' /tmp>$'
+  ok "Alt+← goes back" ' /tmp%$'
   keys M-Left
-  ok "and back again" ' ~>$'
+  ok "and back again" ' ~%$'
   keys M-Right
-  ok "Alt+→ goes forward" ' /tmp>$'
+  ok "Alt+→ goes forward" ' /tmp%$'
   run dirh
   ok "dirh lists history" '^ 1\) ~$'
   run /usr/share
-  ok "typing a directory cds into it" ' /u/share>$'
+  ok "typing a directory cds into it" ' /u/share%$'
   run 'cd ~'
   run 'cd share'
-  ok "zoxide jumps to a frecent dir" ' /u/share>$'
+  ok "zoxide jumps to a frecent dir" ' /u/share%$'
   run 'cd ~/Documents/projects'
   run 'cd ~'
   run 'z proj'
-  ok "z alias works too" '~/D/projects>$'
+  ok "z alias works too" '~/D/projects%$'
 fi
 
 echo; echo "Editing"
@@ -204,35 +204,35 @@ fi
 if t keys; then
   start
   type_ 'ls'; keys M-s
-  ok "Alt+S adds sudo" '> sudo ls$'
+  ok "Alt+S adds sudo" '% sudo ls$'
   keys M-s
-  ok "Alt+S removes it again" '> ls$'
+  ok "Alt+S removes it again" '% ls$'
   keys M-p
-  ok "Alt+P appends a pager" '> ls \|& less$'
+  ok "Alt+P appends a pager" '% ls \|& less$'
   keys C-e; keys C-u; type_ 'ls /usr/share/doc'; keys C-w
-  ok "Ctrl+W kills a path component" '> ls /usr/share/$'
+  ok "Ctrl+W kills a path component" '% ls /usr/share/$'
   keys C-e; keys C-u; type_ 'echo foo-bar/baz'; keys M-BSpace
-  ok "Alt+Backspace kills the whole token" '> echo$'
+  ok "Alt+Backspace kills the whole token" '% echo$'
   keys C-e; keys C-u; type_ 'echo foo-bar'; keys C-h
-  ok "Ctrl+Backspace kills a word" '> echo foo-$'
+  ok "Ctrl+Backspace kills a word" '% echo foo-$'
   keys C-e; keys C-u; type_ 'echo abc'; keys C-z
-  not "Ctrl+Z undoes" '> echo abc$'
+  not "Ctrl+Z undoes" '% echo abc$'
   keys C-e; keys C-u; type_ 'ls /usr'; keys M-l
   ok "Alt+L lists the directory" 'share'
-  ok "…and keeps the line" '> ls /usr$'
+  ok "…and keeps the line" '% ls /usr$'
   keys C-e; keys C-u; type_ 'echo commented'; keys 'M-#'
-  ok "Alt+# runs it as a comment" '> #echo commented$'
+  ok "Alt+# runs it as a comment" '% #echo commented$'
   keys 'M-#'
-  ok "Alt+# on an empty line brings it back uncommented" '> echo commented$'
+  ok "Alt+# on an empty line brings it back uncommented" '% echo commented$'
   keys C-e; keys C-u; run "export VISUAL='sed -i s/foo/bar/'"
   type_ 'echo foo'; keys M-e
-  ok "Alt+E edits in \$VISUAL" '> echo bar$'
+  ok "Alt+E edits in \$VISUAL" '% echo bar$'
   keys C-e; keys C-u; type_ 'git'; keys M-w
   ok "Alt+W describes the command" 'git .*- '
   keys C-e; keys C-u; type_ 'zsh'; keys M-h; sleep 0.5
   ok "Alt+H opens the man page" 'ZSH\(1\)'
   keys q; sleep 0.3
-  ok "…and returns to the line" '> zsh$'
+  ok "…and returns to the line" '% zsh$'
   keys C-e; keys C-u; run 'sleep 30'; keys C-z; sleep 0.3
   ok "Ctrl+Z suspends a running job" 'SIGTSTP'
   keys C-z; sleep 0.4
@@ -259,16 +259,16 @@ echo; echo "Completion"
 if t complete; then
   start
   type_ 'ls /us'; keys Tab
-  ok "Tab completes a path" '> ls /usr/$'
+  ok "Tab completes a path" '% ls /usr/$'
   keys Tab; keys Tab
   ok "a menu of candidates appears" 'share/'
   keys C-g; keys C-u
   type_ 'cd doc'; keys Tab
-  ok "case-insensitive" '> cd Documents/$'
+  ok "case-insensitive" '% cd Documents/$'
   keys C-e; keys C-u; type_ 'cd ments'; keys Tab
-  ok "substring matching" '> cd Documents/$'
+  ok "substring matching" '% cd Documents/$'
   keys C-e; keys C-u; type_ 'git statu'; keys Tab
-  ok "git subcommands" '> git status$'
+  ok "git subcommands" '% git status$'
   keys C-e; keys C-u; type_ 'col --'; keys Tab; sleep 0.8
   if screen | grep -q -- '--no-backspaces\|--spaces\|--tabs'; then ok "options from man pages" '--(no-backspaces|spaces|tabs)'
   else skip "man-page options (col has a zsh completion here, or no man page)"; fi
@@ -329,7 +329,7 @@ fi
 if t dumb; then
   (cd "$H" && TERM_OVERRIDE=dumb "$tt" start "$here/sandbox" "$H" zsh -i) && sleep 0.6
   not "no escape sequences on a dumb terminal" $'\e\\]' -e
-  ok "plain prompt" '@.* ~>'
+  ok "plain prompt" '@.* ~%'
 fi
 
 "$tt" stop

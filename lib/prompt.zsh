@@ -1,4 +1,4 @@
-# fish's default prompt:   user@host ~/P/fsh (main +*%) [1]>
+# fish's default prompt, ending in zsh's %:   user@host ~/P/fsh (main +*%) [1]%
 #
 # The branch is read straight out of .git (no fork, so the prompt never
 # waits on git). Staged/dirty/untracked marks (+ * %, as in fish_git_prompt)
@@ -156,8 +156,8 @@ zle -N __fsh_git_status_done
 
 # ── assembling the prompt ─────────────────────────────────────────────────
 __fsh_prompt_render() {
-  local cwd_color=$fsh_color_cwd suffix='>' vcs=
-  if (( EUID == 0 )); then cwd_color=$fsh_color_cwd_root suffix='#'; fi
+  local cwd_color=$fsh_color_cwd suffix='%#' vcs=  # %#: % normally, # as root
+  (( EUID == 0 )) && cwd_color=$fsh_color_cwd_root
   if [[ -n $__fsh_git_branch ]]; then
     vcs=" %F{$fsh_color_vcs}(${__fsh_git_branch//\%/%%}${__fsh_git_marks:+ ${__fsh_git_marks//\%/%%}}${__fsh_git_op//\%/%%})%f"
   fi
